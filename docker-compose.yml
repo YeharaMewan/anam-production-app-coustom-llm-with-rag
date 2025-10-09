@@ -1,0 +1,50 @@
+version: "3.8"
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: anam-llm-rag-app:latest
+    container_name: anam-app
+    restart: unless-stopped
+    ports:
+      - "8001:8000"
+    environment:
+      - NODE_ENV=production
+      - ANAM_API_KEY=${ANAM_API_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    env_file:
+      - .env
+    volumes:
+      # Persist vector store data
+      - vectorstore-data:/app/rag/data/vectorstore
+      # Mount PDF documents (read-only)
+      - ./pdf:/app/pdf:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://localhost:8000/api/rag/health', (res) => { process.exit(res.statusCode === 200 || res.statusCode === 503 ? 0 : 1); }).on('error', () => process.exit(1));",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - app-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  vectorstore-data:
+    driver: local
+
+networks:
+  app-network:
+    driver: bridge
